@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>写真地図アプリ</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" 
+          crossorigin=""/>
+    
+    <!-- Custom CSS -->
+    <style>
+        /* リセットとベーススタイル */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* ヘッダー */
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        /* アップロードセクション */
+        .upload-section {
+            margin-bottom: 30px;
+        }
+
+        .upload-area {
+            background: white;
+            border: 3px dashed #ff6b6b;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-area:hover {
+            border-color: #ee5a52;
+            background: #fff5f5;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        .upload-area.dragover {
+            border-color: #28a745;
+            background: #f0fff4;
+        }
+
+        .upload-content {
+            pointer-events: none;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+
+        .upload-area p {
+            font-size: 1.1rem;
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        .upload-btn {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            pointer-events: all;
+        }
+
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 107, 107, 0.4);
+        }
+
+        /* 地図セクション */
+        .map-section {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .map {
+            height: 500px;
+            width: 100%;
+        }
+
+        /* 情報パネル */
+        .info-panel {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            overflow: hidden;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 90%;
+            max-width: 500px;
+            z-index: 1000;
+        }
+
+        .info-header {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .info-header h3 {
+            margin: 0;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s ease;
+        }
+
+        .close-btn:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        .info-content {
+            padding: 20px;
+        }
+
+        .info-content img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+
+        .info-details p {
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+
+        .info-details strong {
+            color: #ff6b6b;
+        }
+
+        /* レスポンシブデザイン */
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .upload-area {
+                padding: 30px 20px;
+            }
+            
+            .map {
+                height: 400px;
+            }
+            
+            .info-panel {
+                width: 95%;
+                margin: 0 10px;
+            }
+        }
+
+        /* ローディングアニメーション */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #ff6b6b;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* カスタムマーカースタイル */
+        .photo-marker {
+            border: 3px solid white;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.2rem;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+            transition: transform 0.2s ease;
+        }
+
+        .photo-marker.has-location {
+            background: #28a745; /* 緑色 - GPS位置情報あり */
+        }
+
+        .photo-marker.no-location {
+            background: #ffc107; /* 黄色 - 位置情報なし */
+        }
+
+        .photo-marker:hover {
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>📸 写真地図アプリ</h1>
+            <p>撮影した写真を地図上で表示しよう</p>
+        </header>
+        
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-content">
+                    <div class="upload-icon">📷</div>
+                    <p>写真をドラッグ&ドロップまたはクリックして選択</p>
+                    <input type="file" id="photoInput" accept="image/*" multiple style="display: none;">
+                    <button class="upload-btn" onclick="document.getElementById('photoInput').click()">
+                        写真を選択
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="map-section">
+            <div id="map" class="map"></div>
+        </div>
+        
+        <div class="info-panel" id="infoPanel" style="display: none;">
+            <div class="info-header">
+                <h3>写真情報</h3>
+                <button class="close-btn" onclick="closeInfoPanel()">&times;</button>
+            </div>
+            <div class="info-content">
+                <img id="infoImage" src="" alt="写真">
+                <div class="info-details">
+                    <p><strong>撮影日時:</strong> <span id="photoDate"></span></p>
+                    <p><strong>位置情報:</strong> <span id="photoLocation"></span></p>
+                    <p><strong>緯度:</strong> <span id="photoLat"></span></p>
+                    <p><strong>経度:</strong> <span id="photoLng"></span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+    
+    <!-- EXIF.js for reading photo metadata -->
+    <script src="https://cdn.jsdelivr.net/npm/exif-js@2.3.0/exif.min.js"></script>
+    
+    <!-- Custom JS -->
+    <script>
+        // グローバル変数
+        let map;
+        let photoMarkers = [];
+        let uploadedPhotos = [];
+
+        // ページ読み込み時に初期化
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeMap();
+            setupEventListeners();
+        });
+
+        // 地図の初期化
+        function initializeMap() {
+            // 東京を中心とした地図を初期化
+            map = L.map('map').setView([35.6762, 139.6503], 10);
+            
+            // 国土地理院の地図レイヤーを定義
+            const gsiLayers = {
+                '標準地図': L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+                    attribution: '© <a href="https://www.gsi.go.jp/">国土地理院</a>',
+                    maxZoom: 18,
+                    minZoom: 5
+                }),
+                '淡色地図': L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+                    attribution: '© <a href="https://www.gsi.go.jp/">国土地理院</a>',
+                    maxZoom: 18,
+                    minZoom: 5
+                }),
+                '白地図': L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/blank/{z}/{x}/{y}.png', {
+                    attribution: '© <a href="https://www.gsi.go.jp/">国土地理院</a>',
+                    maxZoom: 18,
+                    minZoom: 5
+                }),
+                '航空写真': L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
+                    attribution: '© <a href="https://www.gsi.go.jp/">国土地理院</a>',
+                    maxZoom: 18,
+                    minZoom: 2
+                })
+            };
+            
+            // レイヤーコントロールを追加
+            L.control.layers(gsiLayers, null, {
+                position: 'topright',
+                collapsed: true
+            }).addTo(map);
+            
+            // デフォルトで標準地図を表示
+            gsiLayers['標準地図'].addTo(map);
+            
+            console.log('国土地理院の地図が初期化されました');
+        }
+
+        // イベントリスナーの設定
+        function setupEventListeners() {
+            const uploadArea = document.getElementById('uploadArea');
+            const photoInput = document.getElementById('photoInput');
+            
+            // ドラッグ&ドロップイベント
+            uploadArea.addEventListener('dragover', handleDragOver);
+            uploadArea.addEventListener('dragleave', handleDragLeave);
+            uploadArea.addEventListener('drop', handleDrop);
+            
+            // ファイル選択イベント
+            photoInput.addEventListener('change', handleFileSelect);
+            
+            // クリックイベント
+            uploadArea.addEventListener('click', function(e) {
+                if (e.target !== photoInput) {
+                    photoInput.click();
+                }
+            });
+        }
+
+        // ドラッグオーバー処理
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.currentTarget.classList.add('dragover');
+        }
+
+        // ドラッグリーブ処理
+        function handleDragLeave(e) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('dragover');
+        }
+
+        // ドロップ処理
+        function handleDrop(e) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            processFiles(files);
+        }
+
+        // ファイル選択処理
+        function handleFileSelect(e) {
+            const files = e.target.files;
+            processFiles(files);
+        }
+
+        // ファイル処理
+        async function processFiles(files) {
+            const uploadArea = document.querySelector('.upload-content');
+            const originalContent = uploadArea.innerHTML;
+            
+            // ローディング表示
+            uploadArea.innerHTML = '<div class="loading"></div><p>写真を処理中...</p>';
+            
+            for (let file of files) {
+                if (file.type.startsWith('image/')) {
+                    try {
+                        await processPhoto(file);
+                    } catch (error) {
+                        console.error('写真処理エラー:', error);
+                    }
+                }
+            }
+            
+            // 元の表示に戻す
+            uploadArea.innerHTML = originalContent;
+            
+            // 入力フィールドをリセット
+            document.getElementById('photoInput').value = '';
+        }
+
+        // 写真処理
+        async function processPhoto(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    const photoData = {
+                        file: file,
+                        dataUrl: e.target.result,
+                        name: file.name,
+                        size: file.size,
+                        type: file.type,
+                        lastModified: file.lastModified
+                    };
+                    
+                    // EXIFデータから位置情報を取得
+                    extractLocationFromPhoto(photoData).then(() => {
+                        uploadedPhotos.push(photoData);
+                        addPhotoToMap(photoData);
+                        resolve(photoData);
+                    }).catch(error => {
+                        console.warn('位置情報の取得に失敗:', error);
+                        // 位置情報がなくても写真は追加
+                        uploadedPhotos.push(photoData);
+                        addPhotoToMap(photoData);
+                        resolve(photoData);
+                    });
+                };
+                
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // EXIFデータから位置情報を抽出
+        function extractLocationFromPhoto(photoData) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = function() {
+                    try {
+                        // EXIF.jsを使用してメタデータを読み取り
+                        EXIF.getData(img, function() {
+                            const lat = EXIF.getTag(this, "GPSLatitude");
+                            const latRef = EXIF.getTag(this, "GPSLatitudeRef");
+                            const lng = EXIF.getTag(this, "GPSLongitude");
+                            const lngRef = EXIF.getTag(this, "GPSLongitudeRef");
+                            
+                            if (lat && lng && latRef && lngRef) {
+                                // GPS座標を10進数に変換
+                                const latitude = convertDMSToDD(lat, latRef);
+                                const longitude = convertDMSToDD(lng, lngRef);
+                                
+                                photoData.location = {
+                                    lat: latitude,
+                                    lng: longitude,
+                                    hasLocation: true,
+                                    source: 'EXIF'
+                                };
+                                
+                                console.log(`EXIFから位置情報を取得: ${latitude}, ${longitude}`);
+                            } else {
+                                // EXIFに位置情報がない場合
+                                photoData.location = {
+                                    lat: null,
+                                    lng: null,
+                                    hasLocation: false,
+                                    source: 'none'
+                                };
+                                
+                                console.log('EXIFに位置情報がありません');
+                            }
+                            
+                            resolve(photoData);
+                        });
+                    } catch (error) {
+                        console.error('EXIF読み取りエラー:', error);
+                        photoData.location = {
+                            lat: null,
+                            lng: null,
+                            hasLocation: false,
+                            source: 'error'
+                        };
+                        resolve(photoData);
+                    }
+                };
+                img.onerror = reject;
+                img.src = photoData.dataUrl;
+            });
+        }
+
+        // GPS座標を度分秒（DMS）から10進数（DD）に変換
+        function convertDMSToDD(dms, ref) {
+            let dd = dms[0] + dms[1]/60 + dms[2]/(60*60);
+            if (ref === "S" || ref === "W") {
+                dd = dd * -1;
+            }
+            return dd;
+        }
+
+        // 地図に写真を追加
+        function addPhotoToMap(photoData) {
+            let lat, lng;
+            
+            if (photoData.location && photoData.location.hasLocation && photoData.location.source === 'EXIF') {
+                // EXIFから取得した正確な位置情報を使用
+                lat = photoData.location.lat;
+                lng = photoData.location.lng;
+                console.log(`写真「${photoData.name}」を正確な位置に配置: ${lat}, ${lng}`);
+            } else {
+                // 位置情報がない場合は東京中心部に配置（ランダムではなく固定位置）
+                lat = 35.6762;
+                lng = 139.6503;
+                photoData.location = { 
+                    lat, 
+                    lng, 
+                    hasLocation: false, 
+                    source: 'default',
+                    note: '位置情報なし - 東京中心部に配置'
+                };
+                console.log(`写真「${photoData.name}」に位置情報がないため、東京中心部に配置`);
+            }
+            
+            // 位置情報の有無によってマーカーアイコンを変更
+            const hasRealLocation = photoData.location && photoData.location.hasLocation && photoData.location.source === 'EXIF';
+            const markerIcon = L.divIcon({
+                className: 'custom-marker',
+                html: `<div class="photo-marker ${hasRealLocation ? 'has-location' : 'no-location'}">${hasRealLocation ? '📷' : '❓'}</div>`,
+                iconSize: [40, 40],
+                iconAnchor: [20, 20]
+            });
+            
+            // マーカーを作成
+            const marker = L.marker([lat, lng], { icon: markerIcon })
+                .addTo(map)
+                .bindPopup(`
+                    <div style="text-align: center;">
+                        <img src="${photoData.dataUrl}" style="width: 150px; height: 100px; object-fit: cover; border-radius: 5px;">
+                        <p style="margin: 5px 0; font-weight: bold;">${photoData.name}</p>
+                        <p style="margin: 5px 0; font-size: 0.9em; color: ${hasRealLocation ? '#28a745' : '#ffc107'};">
+                            ${hasRealLocation ? '📍 GPS位置情報あり' : '❓ 位置情報なし'}
+                        </p>
+                        <button onclick="showPhotoDetails('${photoData.dataUrl}')" style="background: #ff6b6b; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer;">
+                            詳細を見る
+                        </button>
+                    </div>
+                `);
+            
+            // マーカーに写真データを保存
+            marker.photoData = photoData;
+            
+            // マーカーを配列に追加
+            photoMarkers.push(marker);
+            
+            // 地図の表示範囲を調整（最初の写真の場合）
+            if (photoMarkers.length === 1) {
+                map.setView([lat, lng], 12);
+            }
+            
+            console.log(`写真が地図に追加されました: ${photoData.name}`);
+        }
+
+        // 写真詳細を表示
+        function showPhotoDetails(dataUrl) {
+            const photoData = uploadedPhotos.find(photo => photo.dataUrl === dataUrl);
+            if (!photoData) return;
+            
+            const infoPanel = document.getElementById('infoPanel');
+            const infoImage = document.getElementById('infoImage');
+            const photoDate = document.getElementById('photoDate');
+            const photoLocation = document.getElementById('photoLocation');
+            const photoLat = document.getElementById('photoLat');
+            const photoLng = document.getElementById('photoLng');
+            
+            // 写真情報を設定
+            infoImage.src = photoData.dataUrl;
+            infoImage.alt = photoData.name;
+            
+            // 撮影日時を設定
+            const date = new Date(photoData.lastModified);
+            photoDate.textContent = date.toLocaleString('ja-JP');
+            
+            // 位置情報を設定
+            if (photoData.location && photoData.location.hasLocation && photoData.location.source === 'EXIF') {
+                photoLocation.textContent = `${photoData.location.lat.toFixed(6)}, ${photoData.location.lng.toFixed(6)} (GPS)`;
+                photoLat.textContent = photoData.location.lat.toFixed(6);
+                photoLng.textContent = photoData.location.lng.toFixed(6);
+            } else if (photoData.location && photoData.location.note) {
+                photoLocation.textContent = photoData.location.note;
+                photoLat.textContent = 'N/A';
+                photoLng.textContent = 'N/A';
+            } else {
+                photoLocation.textContent = '位置情報なし';
+                photoLat.textContent = 'N/A';
+                photoLng.textContent = 'N/A';
+            }
+            
+            // パネルを表示
+            infoPanel.style.display = 'block';
+            
+            // 地図のポップアップを閉じる
+            map.closePopup();
+        }
+
+        // 情報パネルを閉じる
+        function closeInfoPanel() {
+            document.getElementById('infoPanel').style.display = 'none';
+        }
+
+        // キーボードイベント（ESCキーでパネルを閉じる）
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeInfoPanel();
+            }
+        });
+
+        // ウィンドウサイズ変更時の処理
+        window.addEventListener('resize', function() {
+            if (map) {
+                map.invalidateSize();
+            }
+        });
+    </script>
+</body>
+</html>
+
